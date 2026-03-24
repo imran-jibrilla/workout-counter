@@ -1,0 +1,667 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>REP COUNTER</title>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Barlow:wght@300;400;500;600&family=Barlow+Condensed:wght@300;400;700&display=swap" rel="stylesheet"/>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+
+:root {
+  --bg:#0d0f0d;
+  --surface:#131613;
+  --card:#181c18;
+  --border:rgba(255,255,255,0.06);
+  --accent:#c8f53a;
+  --accent-dim:rgba(200,245,58,0.15);
+  --accent-glow:rgba(200,245,58,0.3);
+  --red:#ff4d4d;
+  --red-dim:rgba(255,77,77,0.15);
+  --text:#dde8cc;
+  --muted:#5a6650;
+}
+
+html,body{height:100%;background:var(--bg);color:var(--text);font-family:'Barlow',sans-serif;overflow:hidden}
+
+/* noise grain */
+body::after{
+  content:'';position:fixed;inset:0;
+  background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.03'/%3E%3C/svg%3E");
+  pointer-events:none;z-index:999;opacity:0.4;
+}
+
+.screen{
+  position:fixed;inset:0;display:flex;flex-direction:column;
+  align-items:center;justify-content:center;
+  transition:opacity .5s ease;z-index:1;
+}
+.screen.hidden{opacity:0;pointer-events:none}
+
+/* ── SETUP ── */
+#setup{gap:0}
+
+.setup-wrap{
+  width:min(520px,94vw);
+  background:var(--card);
+  border:1px solid var(--border);
+  border-radius:4px;
+  overflow:hidden;
+  box-shadow:0 32px 80px rgba(0,0,0,0.7);
+}
+
+.setup-header{
+  background:var(--accent);
+  padding:20px 32px 18px;
+  display:flex;align-items:baseline;gap:12px;
+}
+.setup-header h1{
+  font-family:'Bebas Neue',sans-serif;
+  font-size:2.6rem;letter-spacing:0.06em;
+  color:#0d0f0d;line-height:1;
+}
+.setup-header span{
+  font-family:'Barlow Condensed',sans-serif;
+  font-weight:400;font-size:0.75rem;
+  letter-spacing:0.2em;text-transform:uppercase;
+  color:rgba(13,15,13,0.55);
+}
+
+.setup-body{padding:32px 32px 36px;display:flex;flex-direction:column;gap:24px}
+
+.row{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.row3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:16px}
+
+.field{}
+.field label{
+  display:block;
+  font-family:'Barlow Condensed',sans-serif;
+  font-size:0.65rem;letter-spacing:0.22em;
+  text-transform:uppercase;color:var(--muted);
+  margin-bottom:8px;
+}
+.field input{
+  width:100%;
+  background:rgba(255,255,255,0.03);
+  border:1px solid var(--border);
+  border-radius:3px;
+  color:var(--text);
+  font-family:'Barlow',sans-serif;
+  font-size:1.4rem;font-weight:300;
+  padding:11px 14px;outline:none;
+  transition:border-color .2s,box-shadow .2s;
+  -moz-appearance:textfield;
+}
+.field input::-webkit-inner-spin-button,
+.field input::-webkit-outer-spin-button{-webkit-appearance:none}
+.field input:focus{
+  border-color:rgba(200,245,58,0.5);
+  box-shadow:0 0 0 3px rgba(200,245,58,0.08);
+}
+.field .sub{
+  font-size:0.68rem;color:var(--muted);
+  margin-top:5px;letter-spacing:0.06em;
+}
+
+.divider{height:1px;background:var(--border)}
+
+.voice-row{
+  display:flex;align-items:center;justify-content:space-between;
+  gap:12px;
+}
+.voice-label{
+  font-family:'Barlow Condensed',sans-serif;
+  font-size:0.65rem;letter-spacing:0.22em;
+  text-transform:uppercase;color:var(--muted);
+}
+.voice-select{
+  background:rgba(255,255,255,0.03);
+  border:1px solid var(--border);
+  border-radius:3px;
+  color:var(--text);
+  font-family:'Barlow',sans-serif;
+  font-size:0.85rem;
+  padding:8px 12px;outline:none;
+  cursor:pointer;flex:1;max-width:240px;
+}
+.voice-select:focus{border-color:rgba(200,245,58,0.4)}
+
+.btn-go{
+  width:100%;padding:18px;
+  background:var(--accent);
+  border:none;border-radius:3px;
+  font-family:'Bebas Neue',sans-serif;
+  font-size:1.6rem;letter-spacing:0.12em;
+  color:#0d0f0d;cursor:pointer;
+  transition:filter .2s, transform .15s;
+}
+.btn-go:hover{filter:brightness(1.08);transform:translateY(-1px)}
+.btn-go:active{transform:translateY(0)}
+
+/* ── COUNTDOWN ── */
+#countdown{background:var(--bg)}
+.cd-number{
+  font-family:'Bebas Neue',sans-serif;
+  font-size:clamp(6rem,22vw,14rem);
+  letter-spacing:-0.02em;
+  color:var(--accent);
+  line-height:1;
+  animation:cdPulse .9s ease-in-out infinite;
+}
+@keyframes cdPulse{
+  0%,100%{text-shadow:0 0 40px var(--accent-glow),0 0 80px rgba(200,245,58,0.1)}
+  50%{text-shadow:0 0 60px var(--accent-glow),0 0 120px rgba(200,245,58,0.2)}
+}
+.cd-label{
+  font-family:'Barlow Condensed',sans-serif;
+  font-weight:400;font-size:0.75rem;
+  letter-spacing:0.3em;text-transform:uppercase;
+  color:var(--muted);margin-top:12px;
+}
+
+/* ── WORKOUT ── */
+#workout{background:var(--bg);justify-content:space-between;padding:0}
+
+.wo-top{
+  width:100%;display:flex;
+  align-items:center;justify-content:space-between;
+  padding:28px 36px 0;
+}
+.wo-title{
+  font-family:'Bebas Neue',sans-serif;
+  font-size:1rem;letter-spacing:0.18em;color:var(--muted);
+}
+.set-badge{
+  font-family:'Barlow Condensed',sans-serif;
+  font-weight:700;font-size:0.78rem;
+  letter-spacing:0.18em;text-transform:uppercase;
+  background:var(--accent-dim);
+  color:var(--accent);
+  border:1px solid rgba(200,245,58,0.25);
+  border-radius:20px;padding:5px 14px;
+}
+
+.wo-center{
+  display:flex;flex-direction:column;
+  align-items:center;justify-content:center;
+  flex:1;gap:8px;
+  position:relative;
+}
+
+/* big rep number */
+.rep-display{
+  font-family:'Bebas Neue',sans-serif;
+  font-size:clamp(8rem,35vw,22rem);
+  line-height:0.9;
+  color:var(--text);
+  position:relative;
+  transition:color .15s;
+}
+.rep-display.flash{color:var(--accent)}
+.rep-display.rest-flash{color:var(--red)}
+
+/* ring around number */
+.rep-ring{
+  position:absolute;
+  inset:-20px;
+  border-radius:50%;
+  border:2px solid rgba(200,245,58,0.08);
+  pointer-events:none;
+  transition:border-color .3s;
+}
+.rep-ring.active{border-color:rgba(200,245,58,0.22);animation:ringSpin 8s linear infinite}
+@keyframes ringSpin{to{transform:rotate(360deg)}}
+
+.rep-sub{
+  font-family:'Barlow Condensed',sans-serif;
+  font-weight:400;font-size:0.78rem;
+  letter-spacing:0.28em;text-transform:uppercase;
+  color:var(--muted);
+}
+
+/* progress dots */
+.rep-dots{
+  display:flex;gap:6px;margin-top:8px;flex-wrap:wrap;
+  justify-content:center;max-width:min(400px,80vw);
+}
+.dot{
+  width:8px;height:8px;border-radius:50%;
+  background:rgba(255,255,255,0.08);
+  transition:background .2s,transform .2s;
+}
+.dot.done{background:var(--accent);transform:scale(1.15)}
+.dot.current{background:var(--accent);box-shadow:0 0 8px var(--accent-glow);animation:dotPop .3s ease}
+@keyframes dotPop{0%{transform:scale(1.5)}100%{transform:scale(1.15)}}
+
+/* set progress bar */
+.set-bar-wrap{
+  width:100%;padding:0 36px 0;
+}
+.set-bar-label{
+  font-family:'Barlow Condensed',sans-serif;
+  font-size:0.62rem;letter-spacing:0.2em;text-transform:uppercase;
+  color:var(--muted);margin-bottom:6px;
+  display:flex;justify-content:space-between;
+}
+.set-bar-bg{
+  height:3px;background:rgba(255,255,255,0.06);border-radius:2px;overflow:hidden;
+}
+.set-bar-fill{
+  height:100%;background:var(--accent);border-radius:2px;
+  transition:width .4s ease;
+}
+
+/* rest screen inside workout */
+.rest-overlay{
+  position:absolute;inset:0;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  background:var(--bg);z-index:10;
+  opacity:0;pointer-events:none;
+  transition:opacity .3s;
+}
+.rest-overlay.show{opacity:1;pointer-events:auto}
+.rest-title{
+  font-family:'Bebas Neue',sans-serif;
+  font-size:1rem;letter-spacing:0.3em;color:var(--red);
+  margin-bottom:12px;
+}
+.rest-number{
+  font-family:'Bebas Neue',sans-serif;
+  font-size:clamp(5rem,18vw,11rem);
+  color:var(--red);line-height:1;
+  text-shadow:0 0 50px rgba(255,77,77,0.3);
+}
+.rest-sub{
+  font-family:'Barlow Condensed',sans-serif;
+  font-size:0.72rem;letter-spacing:0.22em;text-transform:uppercase;
+  color:var(--muted);margin-top:10px;
+}
+
+/* bottom controls */
+.wo-bottom{
+  width:100%;display:flex;
+  align-items:center;justify-content:center;
+  padding:0 36px 32px;gap:12px;
+}
+.btn-ctrl{
+  padding:12px 28px;border-radius:3px;
+  border:1px solid var(--border);background:transparent;
+  color:var(--muted);
+  font-family:'Barlow Condensed',sans-serif;
+  font-size:0.72rem;letter-spacing:0.18em;text-transform:uppercase;
+  cursor:pointer;transition:color .2s,border-color .2s;
+}
+.btn-ctrl:hover{color:var(--text);border-color:rgba(255,255,255,0.15)}
+.btn-ctrl.danger:hover{color:var(--red);border-color:rgba(255,77,77,0.4)}
+
+/* ── DONE ── */
+#done{gap:0;text-align:center}
+.done-wrap{
+  display:flex;flex-direction:column;align-items:center;gap:16px;
+}
+.done-icon{
+  font-family:'Bebas Neue',sans-serif;
+  font-size:5rem;color:var(--accent);
+  line-height:1;
+  text-shadow:0 0 60px var(--accent-glow);
+  margin-bottom:4px;
+}
+#done h2{
+  font-family:'Bebas Neue',sans-serif;
+  font-size:3rem;letter-spacing:0.08em;color:var(--text);
+}
+#done p{
+  font-family:'Barlow Condensed',sans-serif;
+  font-size:0.78rem;letter-spacing:0.2em;text-transform:uppercase;
+  color:var(--muted);
+}
+.done-stats{
+  display:flex;gap:32px;margin:8px 0 16px;
+}
+.stat{text-align:center}
+.stat-val{
+  font-family:'Bebas Neue',sans-serif;
+  font-size:2.4rem;color:var(--accent);line-height:1;
+}
+.stat-lbl{
+  font-family:'Barlow Condensed',sans-serif;
+  font-size:0.65rem;letter-spacing:0.2em;text-transform:uppercase;
+  color:var(--muted);margin-top:2px;
+}
+</style>
+</head>
+<body>
+
+<!-- ── SETUP ── -->
+<div class="screen" id="setup">
+  <div class="setup-wrap">
+    <div class="setup-header">
+      <h1>Rep Counter</h1>
+      <span>Voice-guided workout</span>
+    </div>
+    <div class="setup-body">
+
+      <div class="row">
+        <div class="field">
+          <label>Sets</label>
+          <input type="number" id="sets" value="3" min="1" max="99"/>
+          <div class="sub">total sets</div>
+        </div>
+        <div class="field">
+          <label>Reps</label>
+          <input type="number" id="reps" value="12" min="1" max="999"/>
+          <div class="sub">per set</div>
+        </div>
+      </div>
+
+      <div class="divider"></div>
+
+      <div class="row3">
+        <div class="field">
+          <label>Delay (sec)</label>
+          <input type="number" id="delay" value="2" min="1" max="10"/>
+          <div class="sub">between reps</div>
+        </div>
+        <div class="field">
+          <label>Rest (sec)</label>
+          <input type="number" id="rest" value="30" min="0" max="300"/>
+          <div class="sub">between sets</div>
+        </div>
+        <div class="field">
+          <label>Start in (sec)</label>
+          <input type="number" id="startDelay" value="10" min="3" max="30"/>
+          <div class="sub">countdown</div>
+        </div>
+      </div>
+
+      <div class="divider"></div>
+
+      <div class="voice-row">
+        <span class="voice-label">Voice</span>
+        <select class="voice-select" id="voiceSelect">
+          <option value="">Loading voices…</option>
+        </select>
+      </div>
+
+      <button class="btn-go" onclick="startWorkout()">LET'S GO →</button>
+    </div>
+  </div>
+</div>
+
+<!-- ── COUNTDOWN ── -->
+<div class="screen hidden" id="countdown">
+  <div class="cd-number" id="cdNumber">10</div>
+  <div class="cd-label">Get ready…</div>
+</div>
+
+<!-- ── WORKOUT ── -->
+<div class="screen hidden" id="workout">
+  <div class="wo-top">
+    <span class="wo-title">Rep Counter</span>
+    <span class="set-badge" id="setBadge">Set 1 / 3</span>
+  </div>
+
+  <div class="wo-center">
+    <div class="rep-display" id="repDisplay">
+      <div class="rep-ring" id="repRing"></div>
+      0
+    </div>
+    <div class="rep-sub" id="repSub">REPS</div>
+    <div class="rep-dots" id="repDots"></div>
+
+    <!-- Rest overlay -->
+    <div class="rest-overlay" id="restOverlay">
+      <div class="rest-title">REST</div>
+      <div class="rest-number" id="restNumber">30</div>
+      <div class="rest-sub">Next set starting…</div>
+    </div>
+  </div>
+
+  <div class="set-bar-wrap">
+    <div class="set-bar-label">
+      <span>Set progress</span>
+      <span id="setBarTxt">0 / 3 sets</span>
+    </div>
+    <div class="set-bar-bg"><div class="set-bar-fill" id="setBarFill" style="width:0%"></div></div>
+  </div>
+
+  <div class="wo-bottom">
+    <button class="btn-ctrl danger" onclick="stopWorkout()">Stop</button>
+  </div>
+</div>
+
+<!-- ── DONE ── -->
+<div class="screen hidden" id="done">
+  <div class="done-wrap">
+    <div class="done-icon">✓</div>
+    <h2>CRUSHED IT</h2>
+    <div class="done-stats">
+      <div class="stat"><div class="stat-val" id="dSets">3</div><div class="stat-lbl">Sets</div></div>
+      <div class="stat"><div class="stat-val" id="dReps">36</div><div class="stat-lbl">Total Reps</div></div>
+    </div>
+    <p>Session complete</p>
+    <button class="btn-ctrl" style="margin-top:8px" onclick="resetWorkout()">New Session</button>
+  </div>
+</div>
+
+<script>
+// ── Voice Setup ──
+let voices = [];
+const voiceSel = document.getElementById('voiceSelect');
+
+function loadVoices() {
+  voices = speechSynthesis.getVoices();
+  if (!voices.length) return;
+  voiceSel.innerHTML = '';
+  // prefer english
+  const eng = voices.filter(v => v.lang.startsWith('en'));
+  const list = eng.length ? eng : voices;
+  list.forEach((v, i) => {
+    const opt = document.createElement('option');
+    opt.value = v.name;
+    opt.textContent = `${v.name} (${v.lang})`;
+    // pick a deep male default if available
+    if (v.name.toLowerCase().includes('daniel') || v.name.toLowerCase().includes('alex') || i === 0)
+      opt.selected = true;
+    voiceSel.appendChild(opt);
+  });
+}
+speechSynthesis.addEventListener('voiceschanged', loadVoices);
+loadVoices();
+
+function speak(text, rate=1, pitch=1) {
+  speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(text);
+  const chosen = voices.find(v => v.name === voiceSel.value);
+  if (chosen) u.voice = chosen;
+  u.rate  = rate;
+  u.pitch = pitch;
+  u.volume = 1;
+  speechSynthesis.speak(u);
+}
+
+// ── State ──
+let cfg = {};
+let running = false;
+let timer = null;
+
+function show(id) {
+  ['setup','countdown','workout','done'].forEach(s =>
+    document.getElementById(s).classList.toggle('hidden', s !== id)
+  );
+}
+
+function startWorkout() {
+  cfg = {
+    sets:       Math.max(1, parseInt(document.getElementById('sets').value)       || 3),
+    reps:       Math.max(1, parseInt(document.getElementById('reps').value)       || 12),
+    delay:      Math.max(1, parseInt(document.getElementById('delay').value)      || 2),
+    rest:       Math.max(0, parseInt(document.getElementById('rest').value)       || 30),
+    startDelay: Math.max(3, parseInt(document.getElementById('startDelay').value) || 10),
+  };
+  running = true;
+  show('countdown');
+  runCountdown();
+}
+
+// ── Pre-start countdown ──
+function runCountdown() {
+  let n = cfg.startDelay;
+  document.getElementById('cdNumber').textContent = n;
+  speak(`Get ready. Starting in ${n}`);
+
+  timer = setInterval(() => {
+    if (!running) { clearInterval(timer); return; }
+    n--;
+    document.getElementById('cdNumber').textContent = n;
+    if (n === 3) speak('Three');
+    else if (n === 2) speak('Two');
+    else if (n === 1) speak('One');
+    else if (n === 0) {
+      clearInterval(timer);
+      speak('Go!', 1.1, 1.1);
+      setTimeout(() => {
+        if (running) startSets();
+      }, 600);
+    }
+  }, 1000);
+}
+
+// ── Sets + Reps ──
+function startSets() {
+  show('workout');
+  buildDots(cfg.reps);
+  runSet(1);
+}
+
+function buildDots(total) {
+  const c = document.getElementById('repDots');
+  c.innerHTML = '';
+  for (let i = 1; i <= total; i++) {
+    const d = document.createElement('div');
+    d.className = 'dot';
+    d.id = `dot-${i}`;
+    c.appendChild(d);
+  }
+}
+
+function updateDot(rep) {
+  for (let i = 1; i <= cfg.reps; i++) {
+    const d = document.getElementById(`dot-${i}`);
+    if (!d) continue;
+    d.className = 'dot' + (i < rep ? ' done' : i === rep ? ' current' : '');
+  }
+}
+
+async function runSet(setNum) {
+  if (!running) return;
+
+  document.getElementById('setBadge').textContent  = `Set ${setNum} / ${cfg.sets}`;
+  document.getElementById('setBarTxt').textContent  = `${setNum - 1} / ${cfg.sets} sets`;
+  document.getElementById('setBarFill').style.width = `${((setNum-1)/cfg.sets)*100}%`;
+  document.getElementById('repDisplay').childNodes[2].textContent = '0';
+  document.getElementById('repSub').textContent = 'REPS';
+  document.getElementById('repRing').classList.add('active');
+  document.getElementById('restOverlay').classList.remove('show');
+
+  buildDots(cfg.reps);
+  speak(`Set ${setNum}. Starting.`);
+  await sleep(900);
+
+  for (let rep = 1; rep <= cfg.reps; rep++) {
+    if (!running) return;
+    await sleep(cfg.delay * 1000);
+    if (!running) return;
+
+    // Update display
+    const rd = document.getElementById('repDisplay');
+    rd.childNodes[2].textContent = rep;
+    rd.classList.add('flash');
+    setTimeout(() => rd.classList.remove('flash'), 200);
+    updateDot(rep);
+
+    // Speak the rep number
+    speak(String(rep), 1.05, 1.0);
+  }
+
+  await sleep(500);
+  if (!running) return;
+
+  // Set complete
+  document.getElementById('setBarTxt').textContent  = `${setNum} / ${cfg.sets} sets`;
+  document.getElementById('setBarFill').style.width  = `${(setNum/cfg.sets)*100}%`;
+  document.getElementById('repRing').classList.remove('active');
+
+  if (setNum < cfg.sets) {
+    // Rest
+    if (cfg.rest > 0) {
+      await runRest(cfg.rest, setNum);
+    } else {
+      speak(`Set ${setNum} complete. Set ${setNum + 1}.`);
+      await sleep(800);
+    }
+    if (running) runSet(setNum + 1);
+  } else {
+    finishWorkout();
+  }
+}
+
+function runRest(seconds, setNum) {
+  return new Promise(resolve => {
+    const overlay = document.getElementById('restOverlay');
+    const numEl   = document.getElementById('restNumber');
+    overlay.classList.add('show');
+    let n = seconds;
+    numEl.textContent = n;
+    speak(`Set ${setNum} done. Rest for ${n} seconds.`);
+
+    const t = setInterval(() => {
+      if (!running) { clearInterval(t); resolve(); return; }
+      n--;
+      numEl.textContent = n;
+      if (n === 5) speak('Five');
+      else if (n === 3) speak('Three');
+      else if (n === 2) speak('Two');
+      else if (n === 1) speak('One');
+      else if (n === 0) {
+        clearInterval(t);
+        overlay.classList.remove('show');
+        resolve();
+      }
+    }, 1000);
+  });
+}
+
+function finishWorkout() {
+  running = false;
+  document.getElementById('dSets').textContent = cfg.sets;
+  document.getElementById('dReps').textContent = cfg.sets * cfg.reps;
+  speak(`Workout complete! ${cfg.sets} sets, ${cfg.sets * cfg.reps} total reps. Well done!`, 1.0, 1.05);
+  show('done');
+}
+
+function stopWorkout() {
+  running = false;
+  speechSynthesis.cancel();
+  clearInterval(timer);
+  show('setup');
+}
+
+function resetWorkout() {
+  show('setup');
+}
+
+function sleep(ms) {
+  return new Promise(res => {
+    if (!running) { res(); return; }
+    const t = setTimeout(() => res(), ms);
+    // allow early exit check
+    const check = setInterval(() => {
+      if (!running) { clearTimeout(t); clearInterval(check); res(); }
+    }, 100);
+    setTimeout(() => clearInterval(check), ms + 200);
+  });
+}
+</script>
+</body>
+</html>
